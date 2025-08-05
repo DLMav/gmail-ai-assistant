@@ -1,0 +1,1092 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Gmail AI Assistant - Real Gmail Integration</title>
+    <meta name="description" content="Connect your Gmail account and chat with your emails using AI-powered insights">
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 20px;
+        }
+
+        .container {
+            width: 95%;
+            max-width: 1200px;
+            min-height: 90vh;
+            background: white;
+            border-radius: 20px;
+            box-shadow: 0 20px 40px rgba(0,0,0,0.1);
+            display: flex;
+            overflow: hidden;
+        }
+
+        .auth-panel {
+            width: 100%;
+            padding: 3rem;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            background: linear-gradient(135deg, #f5f7fa 0%, #c3cfe2 100%);
+        }
+
+        .auth-panel h1 {
+            font-size: 2.5rem;
+            margin-bottom: 1rem;
+            color: #333;
+            text-align: center;
+        }
+
+        .auth-panel p {
+            color: #666;
+            margin-bottom: 2rem;
+            text-align: center;
+            font-size: 1.1rem;
+            max-width: 500px;
+            line-height: 1.6;
+        }
+
+        .auth-options {
+            display: flex;
+            flex-direction: column;
+            gap: 1rem;
+            width: 100%;
+            max-width: 400px;
+        }
+
+        .google-signin-btn {
+            background: #4285f4;
+            color: white;
+            border: none;
+            padding: 1rem 2rem;
+            border-radius: 12px;
+            font-size: 1.1rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 1rem;
+            box-shadow: 0 4px 15px rgba(66, 133, 244, 0.3);
+        }
+
+        .google-signin-btn:hover:not(:disabled) {
+            background: #3367d6;
+            transform: translateY(-2px);
+        }
+
+        .google-signin-btn:disabled {
+            opacity: 0.6;
+            cursor: not-allowed;
+        }
+
+        .manual-auth-btn {
+            background: #28a745;
+            color: white;
+            border: none;
+            padding: 1rem 2rem;
+            border-radius: 12px;
+            font-size: 1.1rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s ease;
+        }
+
+        .manual-auth-btn:hover {
+            background: #218838;
+            transform: translateY(-2px);
+        }
+
+        .loading {
+            text-align: center;
+            padding: 2rem;
+        }
+
+        .spinner {
+            border: 4px solid #f3f3f3;
+            border-top: 4px solid #667eea;
+            border-radius: 50%;
+            width: 40px;
+            height: 40px;
+            animation: spin 1s linear infinite;
+            margin: 0 auto 1rem;
+        }
+
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+
+        .error-message {
+            background: #fee;
+            color: #c33;
+            padding: 1rem;
+            border-radius: 8px;
+            margin: 1rem 0;
+            border-left: 4px solid #c33;
+        }
+
+        .success-message {
+            background: #efe;
+            color: #363;
+            padding: 1rem;
+            border-radius: 8px;
+            margin: 1rem 0;
+            border-left: 4px solid #363;
+        }
+
+        .manual-auth-form {
+            display: none;
+            width: 100%;
+            max-width: 400px;
+        }
+
+        .form-group {
+            margin-bottom: 1rem;
+        }
+
+        label {
+            display: block;
+            margin-bottom: 0.5rem;
+            font-weight: 600;
+            color: #333;
+        }
+
+        input[type="text"], textarea {
+            width: 100%;
+            padding: 1rem;
+            border: 2px solid #e0e0e0;
+            border-radius: 8px;
+            font-size: 1rem;
+            transition: border-color 0.3s ease;
+        }
+
+        input:focus, textarea:focus {
+            outline: none;
+            border-color: #667eea;
+            box-shadow: 0 0 0 3px rgba(102, 126, 234, 0.1);
+        }
+
+        .chat-interface {
+            width: 100%;
+            display: none;
+            flex-direction: column;
+            height: 90vh;
+        }
+
+        .chat-header {
+            padding: 1.5rem;
+            border-bottom: 1px solid #e0e0e0;
+            background: white;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .chat-messages {
+            flex: 1;
+            padding: 1rem;
+            overflow-y: auto;
+            background: #f8f9fa;
+        }
+
+        .message {
+            margin-bottom: 1rem;
+            display: flex;
+            gap: 1rem;
+        }
+
+        .message.user {
+            flex-direction: row-reverse;
+        }
+
+        .message-avatar {
+            width: 40px;
+            height: 40px;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: bold;
+            flex-shrink: 0;
+        }
+
+        .message.user .message-avatar {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+        }
+
+        .message.ai .message-avatar {
+            background: linear-gradient(135deg, #00d2ff 0%, #3a47d5 100%);
+            color: white;
+        }
+
+        .message-content {
+            max-width: 70%;
+            padding: 1rem 1.5rem;
+            border-radius: 18px;
+            line-height: 1.5;
+        }
+
+        .message.user .message-content {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+        }
+
+        .message.ai .message-content {
+            background: white;
+            border: 1px solid #e0e0e0;
+            color: #333;
+        }
+
+        .chat-input {
+            padding: 1.5rem;
+            background: white;
+            border-top: 1px solid #e0e0e0;
+        }
+
+        .input-container {
+            display: flex;
+            gap: 1rem;
+            align-items: flex-end;
+        }
+
+        .chat-input input {
+            flex: 1;
+            padding: 1rem;
+            border: 2px solid #e0e0e0;
+            border-radius: 12px;
+            font-size: 1rem;
+        }
+
+        .send-btn {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            border: none;
+            padding: 1rem 1.5rem;
+            border-radius: 12px;
+            cursor: pointer;
+            font-weight: 600;
+            transition: all 0.3s ease;
+        }
+
+        .send-btn:hover {
+            transform: translateY(-2px);
+        }
+
+        .email-preview {
+            background: #f8f9fa;
+            border-radius: 8px;
+            padding: 1rem;
+            margin: 0.5rem 0;
+            border-left: 4px solid #667eea;
+        }
+
+        .hidden {
+            display: none !important;
+        }
+
+        .debug-info {
+            background: #e3f2fd;
+            padding: 1rem;
+            border-radius: 8px;
+            margin: 1rem 0;
+            font-size: 0.9rem;
+            border-left: 4px solid #2196f3;
+        }
+
+        .quick-actions {
+            padding: 1rem;
+            background: #f8f9fa;
+            border-bottom: 1px solid #e0e0e0;
+        }
+
+        .quick-actions h4 {
+            margin-bottom: 0.5rem;
+            color: #666;
+            font-size: 0.9rem;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+
+        .action-buttons {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 0.5rem;
+        }
+
+        .action-btn {
+            background: #e9ecef;
+            border: none;
+            padding: 0.5rem 1rem;
+            border-radius: 20px;
+            font-size: 0.8rem;
+            cursor: pointer;
+            transition: all 0.2s ease;
+        }
+
+        .action-btn:hover {
+            background: #667eea;
+            color: white;
+        }
+
+        @media (max-width: 768px) {
+            .container {
+                width: 100%;
+                height: 100vh;
+                border-radius: 0;
+            }
+            
+            .auth-panel {
+                padding: 2rem 1rem;
+            }
+            
+            .auth-panel h1 {
+                font-size: 2rem;
+            }
+            
+            .message-content {
+                max-width: 85%;
+            }
+        }
+    </style>
+</head>
+<body>
+    <!-- Authentication Panel -->
+    <div id="authPanel" class="container">
+        <div class="auth-panel">
+            <h1>📧 Gmail AI Assistant</h1>
+            <p>Connect your Gmail account securely and start chatting with your emails using AI-powered insights. Ask questions about your inbox, find specific emails, and get intelligent summaries.</p>
+            
+            <div class="auth-options">
+                <!-- Manual Authentication Option -->
+                <button class="manual-auth-btn" onclick="showManualAuth()">
+                    🔑 Connect with Gmail Access Token
+                </button>
+                
+                <!-- Google OAuth Button (disabled for now) -->
+                <button class="google-signin-btn" id="googleSignInBtn" onclick="showOAuthInfo()" disabled>
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor">
+                        <path d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"/>
+                        <path d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"/>
+                        <path d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z"/>
+                        <path d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z"/>
+                    </svg>
+                    🚧 OAuth (Coming Soon)
+                </button>
+            </div>
+
+            <!-- Manual Authentication Form -->
+            <form class="manual-auth-form" id="manualAuthForm">
+                <div class="debug-info">
+                    <strong>📋 How to get your Gmail Access Token:</strong><br><br>
+                    1. Go to <a href="https://developers.google.com/oauthplayground" target="_blank" style="color: #667eea;">Google OAuth 2.0 Playground</a><br>
+                    2. In "Step 1", select "Gmail API v1" → "https://www.googleapis.com/auth/gmail.readonly"<br>
+                    3. Click "Authorize APIs" and sign in with your Gmail<br>
+                    4. In "Step 2", click "Exchange authorization code for tokens"<br>
+                    5. Copy the "Access token" and paste it below<br><br>
+                    <strong>⏰ Token expires in 1 hour - get a fresh one if needed!</strong>
+                </div>
+
+                <div class="form-group">
+                    <label for="accessToken">Gmail Access Token:</label>
+                    <textarea id="accessToken" rows="4" placeholder="Paste your access token here (starts with ya29.)..." required></textarea>
+                </div>
+
+                <button type="submit" class="google-signin-btn" style="background: #28a745;">
+                    🚀 Connect with Access Token
+                </button>
+            </form>
+            
+            <div id="authStatus"></div>
+        </div>
+    </div>
+
+    <!-- Chat Interface -->
+    <div id="chatInterface" class="chat-interface">
+        <div class="chat-header">
+            <div>
+                <h2>💬 Gmail AI Assistant</h2>
+                <p style="color: #666; margin-top: 0.5rem;">Connected to: <span id="userEmail">your-email@gmail.com</span></p>
+            </div>
+            <button class="manual-auth-btn" onclick="signOut()">🚪 Sign Out</button>
+        </div>
+
+        <div class="quick-actions">
+            <h4>Quick Questions</h4>
+            <div class="action-buttons">
+                <button class="action-btn" onclick="quickQuestion('Show me my unread emails')">📬 Unread Emails</button>
+                <button class="action-btn" onclick="quickQuestion('What emails did I get today?')">📅 Today\'s Emails</button>
+                <button class="action-btn" onclick="quickQuestion('Any important emails?')">⚡ Important</button>
+                <button class="action-btn" onclick="quickQuestion('Give me a summary')">📊 Summary</button>
+                <button class="action-btn" onclick="quickQuestion('Find emails about payments')">💰 Payments</button>
+                <button class="action-btn" onclick="refreshGmail()">🔄 Refresh</button>
+            </div>
+        </div>
+
+        <div class="chat-messages" id="chatMessages">
+            <div class="message ai">
+                <div class="message-avatar">🤖</div>
+                <div class="message-content">
+                    <strong>Gmail AI Assistant ready! 🎉</strong><br><br>
+                    I'm connected to your Gmail and ready to help. You can ask me anything about your emails!<br><br>
+                    Try asking: <em>"Show me my unread emails"</em> or <em>"What emails did I get today?"</em>
+                </div>
+            </div>
+        </div>
+
+        <div class="chat-input">
+            <div class="input-container">
+                <input type="text" id="messageInput" placeholder="Ask me about your emails..." 
+                       onkeypress="handleKeyPress(event)">
+                <button class="send-btn" onclick="sendMessage()">📤 Send</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Configuration
+        const GOOGLE_CLIENT_ID = '836800224718-ml47not1jg8fq0o1g619gkbjk11ncq7f.apps.googleusercontent.com';
+        
+        let accessToken = null;
+        let gmailData = {
+            emails: [],
+            userInfo: {},
+            stats: {}
+        };
+
+        // Initialize on page load
+        document.addEventListener('DOMContentLoaded', function() {
+            console.log('Gmail AI Assistant loaded');
+            
+            // Enable the OAuth button with info
+            setTimeout(function() {
+                document.getElementById('googleSignInBtn').disabled = false;
+            }, 1000);
+        });
+
+        // Handle key press for input
+        function handleKeyPress(event) {
+            if (event.key === 'Enter') {
+                sendMessage();
+            }
+        }
+
+        // Show OAuth info
+        function showOAuthInfo() {
+            document.getElementById('authStatus').innerHTML = 
+                '<div class="error-message">' +
+                '🚧 <strong>OAuth method under development!</strong><br><br>' +
+                'Please use the <strong>"🔑 Connect with Gmail Access Token"</strong> method above for now.<br>' +
+                'It\'s actually faster and more reliable! 😊' +
+                '</div>';
+        }
+
+        // Show manual authentication form
+        function showManualAuth() {
+            document.querySelector('.auth-options').style.display = 'none';
+            document.getElementById('manualAuthForm').style.display = 'block';
+        }
+
+        // Handle manual authentication
+        document.getElementById('manualAuthForm').addEventListener('submit', function(e) {
+            e.preventDefault();
+            
+            var token = document.getElementById('accessToken').value.trim();
+            if (!token) {
+                alert('Please enter an access token');
+                return;
+            }
+
+            if (!token.startsWith('ya29.')) {
+                document.getElementById('authStatus').innerHTML = 
+                    '<div class="error-message">' +
+                    '❌ <strong>Invalid token format!</strong><br>' +
+                    'Access tokens should start with "ya29."<br>' +
+                    'Please get a fresh token from OAuth Playground.' +
+                    '</div>';
+                return;
+            }
+
+            document.getElementById('authStatus').innerHTML = 
+                '<div class="loading">' +
+                '<div class="spinner"></div>' +
+                '<p>Connecting to Gmail...</p>' +
+                '</div>';
+
+            connectWithAccessToken(token).catch(function(error) {
+                document.getElementById('authStatus').innerHTML = 
+                    '<div class="error-message">' +
+                    '❌ <strong>Connection failed:</strong> ' + error.message + '<br><br>' +
+                    '<strong>Common fixes:</strong><br>' +
+                    '• Get a fresh access token (they expire in 1 hour)<br>' +
+                    '• Make sure you selected the Gmail readonly scope<br>' +
+                    '• Check you\'re using the right Google account' +
+                    '</div>';
+            });
+        });
+
+        // Connect with access token
+        function connectWithAccessToken(token) {
+            return new Promise(function(resolve, reject) {
+                accessToken = token;
+
+                // Test the token by getting user info
+                fetch('https://www.googleapis.com/oauth2/v2/userinfo?access_token=' + accessToken)
+                    .then(function(response) {
+                        if (!response.ok) {
+                            throw new Error('Invalid access token. Please generate a new one.');
+                        }
+                        return response.json();
+                    })
+                    .then(function(userInfo) {
+                        gmailData.userInfo = userInfo;
+
+                        document.getElementById('authStatus').innerHTML = 
+                            '<div class="success-message">' +
+                            '✅ Successfully connected to Gmail!<br>' +
+                            '📧 Email: ' + userInfo.email + '<br>' +
+                            '👤 Name: ' + userInfo.name + '<br><br>' +
+                            'Loading your recent emails...' +
+                            '</div>';
+
+                        // Load Gmail data
+                        return loadGmailData();
+                    })
+                    .then(function() {
+                        switchToChatInterface();
+                        resolve();
+                    })
+                    .catch(function(error) {
+                        reject(error);
+                    });
+            });
+        }
+
+        // Load Gmail data using REST API
+        function loadGmailData() {
+            return new Promise(function(resolve, reject) {
+                // Get list of messages
+                fetch('https://gmail.googleapis.com/gmail/v1/users/me/messages?maxResults=25&q=in:inbox&access_token=' + accessToken)
+                    .then(function(response) {
+                        if (!response.ok) {
+                            throw new Error('Failed to fetch Gmail messages');
+                        }
+                        return response.json();
+                    })
+                    .then(function(messagesData) {
+                        var messages = messagesData.messages || [];
+                        gmailData.emails = [];
+
+                        var promises = [];
+                        
+                        // Get details for each message (limit to prevent rate limiting)
+                        for (var i = 0; i < Math.min(messages.length, 15); i++) {
+                            var promise = fetch('https://gmail.googleapis.com/gmail/v1/users/me/messages/' + messages[i].id + '?access_token=' + accessToken)
+                                .then(function(response) {
+                                    if (response.ok) {
+                                        return response.json();
+                                    }
+                                    return null;
+                                })
+                                .then(function(messageData) {
+                                    if (messageData) {
+                                        var headers = messageData.payload.headers;
+                                        
+                                        function getHeader(name) {
+                                            var header = headers.find(function(h) { return h.name === name; });
+                                            return header ? header.value : '';
+                                        }
+
+                                        var email = {
+                                            id: messageData.id,
+                                            threadId: messageData.threadId,
+                                            from: getHeader('From'),
+                                            subject: getHeader('Subject'),
+                                            date: new Date(parseInt(messageData.internalDate)),
+                                            snippet: messageData.snippet,
+                                            isUnread: messageData.labelIds && messageData.labelIds.includes('UNREAD'),
+                                            importance: (messageData.labelIds && messageData.labelIds.includes('IMPORTANT')) ? 'high' : 'normal',
+                                            labels: messageData.labelIds || []
+                                        };
+
+                                        gmailData.emails.push(email);
+                                    }
+                                })
+                                .catch(function(error) {
+                                    console.error('Error loading message:', error);
+                                });
+                            
+                            promises.push(promise);
+                        }
+
+                        return Promise.all(promises);
+                    })
+                    .then(function() {
+                        // Calculate stats
+                        calculateEmailStats();
+                        console.log('Gmail data loaded:', gmailData);
+                        resolve();
+                    })
+                    .catch(function(error) {
+                        console.error('Error loading Gmail data:', error);
+                        reject(error);
+                    });
+            });
+        }
+
+        // Calculate email statistics
+        function calculateEmailStats() {
+            var now = new Date();
+            var today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+            var weekAgo = new Date(today.getTime() - 7 * 24 * 60 * 60 * 1000);
+
+            gmailData.stats = {
+                total: gmailData.emails.length,
+                unread: gmailData.emails.filter(function(e) { return e.isUnread; }).length,
+                today: gmailData.emails.filter(function(e) { return e.date >= today; }).length,
+                week: gmailData.emails.filter(function(e) { return e.date >= weekAgo; }).length
+            };
+        }
+
+        // Switch to chat interface
+        function switchToChatInterface() {
+            document.getElementById('authPanel').classList.add('hidden');
+            document.getElementById('chatInterface').style.display = 'flex';
+            
+            document.getElementById('userEmail').textContent = gmailData.userInfo.email;
+            
+            addMessage('ai', 
+                '🎉 <strong>Successfully connected to Gmail!</strong><br><br>' +
+                '📊 <strong>Your Gmail Summary:</strong><br>' +
+                '• <strong>' + gmailData.stats.total + '</strong> recent emails loaded<br>' +
+                '• <strong>' + gmailData.stats.unread + '</strong> unread emails<br>' +
+                '• <strong>' + gmailData.stats.today + '</strong> emails received today<br>' +
+                '• <strong>' + gmailData.stats.week + '</strong> emails this week<br><br>' +
+                '💬 Ask me anything about your emails! Try the quick questions above or type your own.'
+            );
+        }
+
+        // Send message
+        function sendMessage() {
+            var input = document.getElementById('messageInput');
+            var message = input.value.trim();
+            
+            if (!message) return;
+            
+            addMessage('user', message);
+            input.value = '';
+            
+            // Process the message
+            setTimeout(function() {
+                processMessage(message);
+            }, 500 + Math.random() * 1000);
+        }
+
+        // Quick question helper
+        function quickQuestion(question) {
+            document.getElementById('messageInput').value = question;
+            sendMessage();
+        }
+
+        // Add message to chat
+        function addMessage(type, content) {
+            var messagesContainer = document.getElementById('chatMessages');
+            var messageDiv = document.createElement('div');
+            messageDiv.className = 'message ' + type;
+            
+            var avatar = type === 'user' ? 
+                (gmailData.userInfo.name ? gmailData.userInfo.name.charAt(0).toUpperCase() : 'U') : '🤖';
+            
+            messageDiv.innerHTML = 
+                '<div class="message-avatar">' + avatar + '</div>' +
+                '<div class="message-content">' + content + '</div>';
+            
+            messagesContainer.appendChild(messageDiv);
+            messagesContainer.scrollTop = messagesContainer.scrollHeight;
+        }
+
+        // Process user message
+        function processMessage(message) {
+            var lowerMessage = message.toLowerCase();
+            var response = '';
+
+            if (lowerMessage.includes('unread')) {
+                response = handleUnreadQuery();
+            } else if (lowerMessage.includes('today')) {
+                response = handleTodayQuery();
+            } else if (lowerMessage.includes('important') || lowerMessage.includes('urgent')) {
+                response = handleImportantQuery();
+            } else if (lowerMessage.includes('summary')) {
+                response = handleSummaryQuery();
+            } else if (lowerMessage.includes('payment') || lowerMessage.includes('invoice') || lowerMessage.includes('billing')) {
+                response = handlePaymentQuery();
+            } else if (lowerMessage.includes('refresh') || lowerMessage.includes('reload')) {
+                refreshGmail();
+                return;
+            } else {
+                response = handleGeneralQuery(message);
+            }
+
+            addMessage('ai', response);
+        }
+
+        // Query handlers
+        function handleUnreadQuery() {
+            var unreadEmails = gmailData.emails.filter(function(e) { return e.isUnread; });
+            
+            if (unreadEmails.length === 0) {
+                return '🎉 <strong>Excellent!</strong> You have no unread emails. Your inbox is all caught up! 📧✨';
+            }
+            
+            var response = '📬 <strong>You have ' + unreadEmails.length + ' unread email(s):</strong><br><br>';
+            
+            for (var i = 0; i < Math.min(unreadEmails.length, 5); i++) {
+                var email = unreadEmails[i];
+                var time = email.date.toLocaleDateString() + ' ' + email.date.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' });
+                response += 
+                    '<div class="email-preview">' +
+                    '<strong>' + email.subject + '</strong><br>' +
+                    '<small>📧 From: ' + email.from + '</small><br>' +
+                    '<small>🕒 ' + time + '</small><br>' +
+                    '<em>' + email.snippet + '</em>' +
+                    '</div>';
+            }
+            
+            if (unreadEmails.length > 5) {
+                response += '<br><em>... and ' + (unreadEmails.length - 5) + ' more unread emails</em>';
+            }
+            
+            return response;
+        }
+
+        function handleTodayQuery() {
+            var today = new Date();
+            today.setHours(0, 0, 0, 0);
+            var todayEmails = gmailData.emails.filter(function(e) { return e.date >= today; });
+            
+            if (todayEmails.length === 0) {
+                return '📅 <strong>No emails received today yet.</strong> Enjoy the peaceful inbox! 🌅';
+            }
+            
+            var response = '📅 <strong>' + todayEmails.length + ' email(s) received today:</strong><br><br>';
+            
+            for (var i = 0; i < todayEmails.length; i++) {
+                var email = todayEmails[i];
+                var time = email.date.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' });
+                response += 
+                    '<div class="email-preview">' +
+                    '<strong>' + email.subject + '</strong> <small>(' + time + ')</small><br>' +
+                    '<small>📧 From: ' + email.from + '</small><br>' +
+                    '<em>' + email.snippet + '</em>' +
+                    '</div>';
+            }
+            
+            return response;
+        }
+
+        function handleImportantQuery() {
+            var importantEmails = gmailData.emails.filter(function(e) {
+                return e.importance === 'high' || 
+                       e.labels.includes('IMPORTANT') ||
+                       e.subject.toLowerCase().includes('urgent') ||
+                       e.subject.toLowerCase().includes('important');
+            });
+            
+            if (importantEmails.length === 0) {
+                return '✅ <strong>Great news!</strong> No emails marked as important or urgent found in your recent messages. 🎯';
+            }
+            
+            var response = '⚡ <strong>' + importantEmails.length + ' important/urgent email(s):</strong><br><br>';
+            
+            for (var i = 0; i < importantEmails.length; i++) {
+                var email = importantEmails[i];
+                var time = email.date.toLocaleDateString() + ' ' + email.date.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' });
+                response += 
+                    '<div class="email-preview">' +
+                    '<strong>⚡ ' + email.subject + '</strong><br>' +
+                    '<small>📧 From: ' + email.from + '</small><br>' +
+                    '<small>🕒 ' + time + '</small><br>' +
+                    '<em>' + email.snippet + '</em>' +
+                    '</div>';
+            }
+            
+            return response;
+        }
+
+        function handlePaymentQuery() {
+            var paymentEmails = gmailData.emails.filter(function(e) {
+                var text = (e.subject + ' ' + e.snippet + ' ' + e.from).toLowerCase();
+                return text.includes('payment') || 
+                       text.includes('invoice') || 
+                       text.includes('billing') ||
+                       text.includes('receipt') ||
+                       text.includes('transaction') ||
+                       text.includes('paypal') ||
+                       text.includes('stripe');
+            });
+            
+            if (paymentEmails.length === 0) {
+                return '💰 <strong>No payment-related emails found</strong> in your recent messages. Your finances look organized! 📊';
+            }
+            
+            var response = '💰 <strong>Found ' + paymentEmails.length + ' payment/billing-related email(s):</strong><br><br>';
+            
+            for (var i = 0; i < paymentEmails.length; i++) {
+                var email = paymentEmails[i];
+                var time = email.date.toLocaleDateString() + ' ' + email.date.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' });
+                response += 
+                    '<div class="email-preview">' +
+                    '<strong>💳 ' + email.subject + '</strong><br>' +
+                    '<small>📧 From: ' + email.from + '</small><br>' +
+                    '<small>🕒 ' + time + '</small><br>' +
+                    '<em>' + email.snippet + '</em>' +
+                    '</div>';
+            }
+            
+            return response;
+        }
+
+        function handleSummaryQuery() {
+            var unreadCount = gmailData.stats.unread;
+            var todayCount = gmailData.stats.today;
+            var weekCount = gmailData.stats.week;
+            
+            // Top senders analysis
+            var senderCounts = {};
+            for (var i = 0; i < gmailData.emails.length; i++) {
+                var sender = gmailData.emails[i].from.split('<')[0].trim();
+                senderCounts[sender] = (senderCounts[sender] || 0) + 1;
+            }
+            
+            var topSenders = Object.keys(senderCounts)
+                .map(function(sender) {
+                    return [sender, senderCounts[sender]];
+                })
+                .sort(function(a, b) {
+                    return b[1] - a[1];
+                })
+                .slice(0, 3);
+
+            var response = '📊 <strong>Your Gmail Summary:</strong><br><br>' +
+                '📈 <strong>Statistics:</strong><br>' +
+                '• <strong>' + gmailData.stats.total + '</strong> recent emails loaded<br>' +
+                '• <strong>' + unreadCount + '</strong> unread emails ' + (unreadCount > 0 ? '📬' : '✅') + '<br>' +
+                '• <strong>' + todayCount + '</strong> emails received today<br>' +
+                '• <strong>' + weekCount + '</strong> emails this week<br><br>';
+
+            if (topSenders.length > 0) {
+                response += '👥 <strong>Top Senders:</strong><br>';
+                for (var i = 0; i < topSenders.length; i++) {
+                    response += '• ' + topSenders[i][0] + ' (' + topSenders[i][1] + ' emails)<br>';
+                }
+                response += '<br>';
+            }
+
+            response += unreadCount > 0 ? 
+                '📝 <strong>Action needed:</strong> You have ' + unreadCount + ' emails that need attention.' : 
+                '🎉 <strong>All caught up!</strong> Great job managing your inbox!';
+                
+            return response;
+        }
+
+        function handleGeneralQuery(message) {
+            // Enhanced search through emails
+            var searchTerms = message.toLowerCase()
+                .replace(/[^\w\s]/g, ' ')
+                .split(' ')
+                .filter(function(term) {
+                    return term.length > 2;
+                })
+                .filter(function(term) {
+                    var stopWords = ['the', 'and', 'for', 'are', 'but', 'not', 'you', 'all', 'can', 'her', 'was', 'one', 'our', 'had', 'out', 'day', 'get', 'has', 'him', 'his', 'how', 'man', 'new', 'now', 'old', 'see', 'two', 'way', 'who', 'boy', 'did', 'its', 'let', 'put', 'say', 'she', 'too', 'use', 'show', 'find', 'get', 'tell', 'give'];
+                    return !stopWords.includes(term);
+                });
+
+            if (searchTerms.length === 0) {
+                return '🤖 <strong>I\'d be happy to help!</strong> You can ask me things like:<br><br>' +
+                    '• <em>"Show me unread emails"</em><br>' +
+                    '• <em>"What emails did I get today?"</em><br>' +
+                    '• <em>"Find emails from [person name]"</em><br>' +
+                    '• <em>"Any emails about [topic]?"</em><br>' +
+                    '• <em>"Give me a summary"</em><br>' +
+                    '• <em>"Show me important emails"</em><br><br>' +
+                    '💡 Try the quick action buttons above for common requests!';
+            }
+
+            // Search for emails containing the search terms
+            var relevantEmails = gmailData.emails.filter(function(email) {
+                var emailText = (email.subject + ' ' + email.snippet + ' ' + email.from).toLowerCase();
+                return searchTerms.some(function(term) {
+                    return emailText.includes(term);
+                });
+            });
+
+            if (relevantEmails.length === 0) {
+                return '🔍 <strong>No emails found</strong> matching "' + message + '" in your recent messages.<br><br>' +
+                    '💡 <strong>Try searching for:</strong><br>' +
+                    '• Sender names (e.g., "emails from John")<br>' +
+                    '• Topics (e.g., "meetings", "projects", "invoices")<br>' +
+                    '• Companies (e.g., "Google", "Microsoft")<br>' +
+                    '• Time periods (e.g., "today", "this week")';
+            }
+
+            var response = '🔍 <strong>Found ' + relevantEmails.length + ' email(s)</strong> matching your search:<br><br>';
+
+            for (var i = 0; i < Math.min(relevantEmails.length, 5); i++) {
+                var email = relevantEmails[i];
+                var time = email.date.toLocaleDateString() + ' ' + email.date.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' });
+                
+                // Highlight search terms in the snippet
+                var highlightedSnippet = email.snippet;
+                for (var j = 0; j < searchTerms.length; j++) {
+                    var regex = new RegExp('(' + searchTerms[j] + ')', 'gi');
+                    highlightedSnippet = highlightedSnippet.replace(regex, '<strong>$1</strong>');
+                }
+
+                response += 
+                    '<div class="email-preview">' +
+                    '<strong>' + email.subject + '</strong><br>' +
+                    '<small>📧 From: ' + email.from + '</small><br>' +
+                    '<small>🕒 ' + time + '</small><br>' +
+                    '<em>' + highlightedSnippet + '</em>' +
+                    '</div>';
+            }
+
+            if (relevantEmails.length > 5) {
+                response += '<br><em>... and ' + (relevantEmails.length - 5) + ' more results. Try being more specific to narrow down!</em>';
+            }
+
+            return response;
+        }
+
+        // Refresh Gmail data
+        function refreshGmail() {
+            if (!accessToken) {
+                addMessage('ai', '❌ <strong>Not connected to Gmail.</strong> Please connect first using your access token.');
+                return;
+            }
+
+            addMessage('user', '🔄 Refresh my Gmail data');
+            
+            var messagesContainer = document.getElementById('chatMessages');
+            var loadingDiv = document.createElement('div');
+            loadingDiv.className = 'message ai';
+            loadingDiv.innerHTML = 
+                '<div class="message-avatar">🤖</div>' +
+                '<div class="message-content">' +
+                '<div class="loading" style="text-align: left; padding: 0;">' +
+                '<div class="spinner" style="width: 20px; height: 20px; margin: 0 auto 0.5rem;"></div>' +
+                '<span>Refreshing Gmail data...</span>' +
+                '</div>' +
+                '</div>';
+            messagesContainer.appendChild(loadingDiv);
+            messagesContainer.scrollTop = messagesContainer.scrollHeight;
+
+            loadGmailData()
+                .then(function() {
+                    // Remove loading message
+                    messagesContainer.removeChild(loadingDiv);
+                    
+                    addMessage('ai', 
+                        '✅ <strong>Gmail data refreshed successfully!</strong><br><br>' +
+                        '📊 <strong>Updated Statistics:</strong><br>' +
+                        '• <strong>' + gmailData.stats.total + '</strong> recent emails loaded<br>' +
+                        '• <strong>' + gmailData.stats.unread + '</strong> unread emails<br>' +
+                        '• <strong>' + gmailData.stats.today + '</strong> emails today<br>' +
+                        '• <strong>' + gmailData.stats.week + '</strong> emails this week<br><br>' +
+                        '💬 What would you like to know about your updated emails?'
+                    );
+                })
+                .catch(function(error) {
+                    messagesContainer.removeChild(loadingDiv);
+                    addMessage('ai', 
+                        '❌ <strong>Error refreshing Gmail:</strong><br>' + error.message + '<br><br>' +
+                        '💡 Your access token might have expired. Get a fresh one from OAuth Playground if this continues.'
+                    );
+                });
+        }
+
+        // Sign out
+        function signOut() {
+            accessToken = null;
+            gmailData = { emails: [], userInfo: {}, stats: {} };
+            
+            document.getElementById('chatInterface').style.display = 'none';
+            document.getElementById('authPanel').classList.remove('hidden');
+            
+            // Reset forms
+            document.querySelector('.auth-options').style.display = 'flex';
+            document.getElementById('manualAuthForm').style.display = 'none';
+            document.getElementById('accessToken').value = '';
+            document.getElementById('authStatus').innerHTML = '';
+            
+            // Reset chat
+            document.getElementById('chatMessages').innerHTML = 
+                '<div class="message ai">' +
+                '<div class="message-avatar">🤖</div>' +
+                '<div class="message-content">' +
+                '<strong>Gmail AI Assistant ready! 👋</strong><br><br>' +
+                'Connect your Gmail account to start chatting with your emails using AI-powered insights.' +
+                '</div>' +
+                '</div>';
+            
+            console.log('Signed out successfully');
+        }
+
+        // Keyboard shortcuts
+        document.addEventListener('keydown', function(event) {
+            // Ctrl/Cmd + Enter to send message
+            if ((event.ctrlKey || event.metaKey) && event.key === 'Enter') {
+                sendMessage();
+            }
+            
+            // Escape to focus on input
+            if (event.key === 'Escape') {
+                var input = document.getElementById('messageInput');
+                if (input) input.focus();
+            }
+        });
+
+        // Auto-focus message input when in chat
+        setInterval(function() {
+            if (document.getElementById('chatInterface').style.display === 'flex') {
+                var input = document.getElementById('messageInput');
+                if (input && document.activeElement !== input && !document.querySelector('input:focus, textarea:focus')) {
+                    input.focus();
+                }
+            }
+        }, 5000);
+
+        // Error handling for fetch requests
+        window.addEventListener('unhandledrejection', function(event) {
+            console.error('Unhandled promise rejection:', event.reason);
+            if (event.reason.message && event.reason.message.includes('Failed to fetch')) {
+                addMessage('ai', 
+                    '🌐 <strong>Network Error:</strong> Unable to connect to Gmail API.<br><br>' +
+                    '💡 <strong>Possible solutions:</strong><br>' +
+                    '• Check your internet connection<br>' +
+                    '• Your access token might have expired<br>' +
+                    '• Try refreshing the page and getting a new token'
+                );
+            }
+        });
+
+        console.log('🚀 Gmail AI Assistant fully loaded and ready!');
+    </script>
+</body>
+</html>
